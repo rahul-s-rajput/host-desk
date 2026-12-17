@@ -1,0 +1,26 @@
+{
+  "name": "host-desk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Host Desk: short-stay rental operations in Jira and Confluence, with a Rovo agent and an MCP server. Codegeist 2026 entry.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "forge lint",
+    "deploy": "forge deploy",
+    "logs": "forge logs"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/bridge": "^7.5.0",
+    "@forge/kvs": "^2.1.4",
+    "@forge/react": "^12.6.1",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.12",
+    "typescript": "^5.7.2"
+  }
+}

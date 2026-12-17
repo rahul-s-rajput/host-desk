@@ -1,0 +1,475 @@
+# Host Desk: Forge app for short-stay rental operations in Jira and Confluence.
+# UNTESTED. Run `forge lint` before the first deploy. See NOTES.md for what each
+# block is based on and what is not confirmed.
+#
+# `forge register` fills in app.id. Do not hand-edit the id.
+
+modules:
+  # ---------- Rovo agent ----------
+  rovo:agent:
+    - key: host-desk-agent
+      name: Host Desk
+      description: >
+        Front desk helper for short-stay rentals. Answers guest questions from
+        the house manual, logs guest issues as Jira work items for the repairs
+        team, plans cleanings from check-outs and summarises the day.
+      prompt: resource:agent-resource;prompt.txt
+      conversationStarters:
+        - What needs attention before today's check-ins?
+        - Guest in Room 2 says the geyser isn't heating
+        - Plan tomorrow's cleanings
+        - Is there a hairdryer in Deodar?
+      skills:
+        - guest-issue-triage
+        - turnover-planning
+        - manual-keeper
+      actions:
+        - find-answer
+        - log-guest-issue
+        - plan-turnovers
+        - today-summary
+        - find-free-units
+        - move-guest
+        - add-to-manual
+        - request-manual-answer
+        - manual-gaps
+      followUpPrompt: >
+        Suggest up to three short next steps a host would take, such as logging
+        the issue, planning cleanings or checking tomorrow.
+
+  # ---------- Rovo skills ----------
+  rovo:skill:
+    - key: guest-issue-triage
+      source:
+        dir: skills/guest-issue-triage
+      dependencies:
+        tools:
+          - find-answer
+          - log-guest-issue
+          - find-free-units
+          - move-guest
+    - key: turnover-planning
+      source:
+        dir: skills/turnover-planning
+      dependencies:
+        tools:
+          - today-summary
+          - plan-turnovers
+    - key: manual-keeper
+      source:
+        dir: skills/manual-keeper
+      dependencies:
+        tools:
+          - find-answer
+          - add-to-manual
+          - request-manual-answer
+          - manual-gaps
+
+  # ---------- Actions (shared by the agent and the MCP server) ----------
+  action:
+    - key: find-answer
+      name: Find answer in house manual
+      function: find-answer-fn
+      actionVerb: GET
+      description: >
+        Searches Confluence house manual pages for guest info (Wi-Fi, hot
+        water, power cuts, AC, check-in, parking, rules) and returns matching
+        passages with the page link. Records a gap if nothing matches.
+      inputs:
+        question:
+          title: Question
+          type: string
+          required: true
+          description: The guest's question or problem in plain words.
+        unit:
+          title: Unit or room
+          type: string
+          required: false
+          description: Unit or room name if known, for example "Room 2", "Studio A3" or
+            "Deodar".
+        property:
+          title: Property
+          type: string
+          required: false
+          description: Property name if known, for example "Mohali Homestay" or "Pine
+            Ridge Cottages".
+
+    - key: log-guest-issue
+      name: Log guest issue
+      function: log-guest-issue-fn
+      actionVerb: CREATE
+      description: >
+        Logs a Jira work item for a guest problem in a unit and assigns it to
+        the repairs team. Use for broken items or urgent faults after manual
+        steps fail. Ask the user to confirm unit, problem and urgency first.
+      inputs:
+        unit:
+          title: Unit or room
+          type: string
+          required: true
+          description: Unit or room name, for example "Room 2" or "Studio A3".
+        problem:
+          title: Problem
+          type: string
+          required: true
+          description: Short description of the problem, for example "Geyser not heating".
+        urgency:
+          title: Urgency
+          type: string
+          required: false
+          description: One of low, normal or urgent. Use urgent for safety, no water, no
+            power or a locked-out guest.
+        details:
+          title: Details
+          type: string
+          required: false
+          description: Extra details, steps already tried, or the house manual fix that
+            was suggested.
+
+    - key: plan-turnovers
+      name: Plan cleanings
+      function: plan-turnovers-fn
+      actionVerb: CREATE
+      description: >
+        Creates one Jira cleaning task per unit checking out on a date (default
+        tomorrow), assigned across the cleaning team, skipping already-planned
+        units. Ask the user to confirm the date first.
+      inputs:
+        date:
+          title: Date
+          type: string
+          required: false
+          description: Date in YYYY-MM-DD. Leave empty for tomorrow.
+        property:
+          title: Property
+          type: string
+          required: false
+          description: Limit to one property, for example "Sector 17 Suites".
+
+    - key: today-summary
+      name: Day summary
+      function: today-summary-fn
+      actionVerb: GET
+      description: >
+        Summarises a day (default today) across properties: at-risk arrivals,
+        check-outs, check-ins, same-day turns, cleaning tasks, and open guest
+        issues. Use when asked what needs attention today or tomorrow.
+      inputs:
+        date:
+          title: Date
+          type: string
+          required: false
+          description: Date in YYYY-MM-DD, or the words today or tomorrow. Leave empty for
+            today.
+        property:
+          title: Property
+          type: string
+          required: false
+          description: Limit to one property.
+
+    - key: find-free-units
+      name: Find free units
+      function: find-free-units-fn
+      actionVerb: GET
+      description: >
+        Finds available units for a check-in date, nights, and guest count,
+        excluding units with open urgent faults, ranked nearest to a unit. Use
+        before proposing a rescue move.
+      inputs:
+        from:
+          title: Check-in date
+          type: string
+          required: false
+          description: Arrival date in YYYY-MM-DD, today or tomorrow. Defaults to today.
+        nights:
+          title: Nights
+          type: integer
+          required: false
+          description: Number of nights needed. Defaults to 1.
+        guests:
+          title: Guests
+          type: integer
+          required: false
+          description: Number of guests. Defaults to 1.
+        property:
+          title: Property
+          type: string
+          required: false
+          description: Limit to one property.
+        nearUnit:
+          title: Near unit
+          type: string
+          required: false
+          description: Unit name to stay close to, such as "Studio A5".
+
+    - key: move-guest
+      name: Move guest
+      function: move-guest-fn
+      actionVerb: UPDATE
+      description: >
+        Moves a booking checking in on a date to a free unit, creates a
+        cleaning prep task, and comments on open issues. Ask the user to confirm
+        target unit and date first.
+      inputs:
+        unit:
+          title: Current unit
+          type: string
+          required: true
+          description: Unit the guest is currently booked into.
+        date:
+          title: Arrival date
+          type: string
+          required: false
+          description: Check-in date in YYYY-MM-DD, today or tomorrow. Defaults to today.
+        toUnit:
+          title: Target unit
+          type: string
+          required: true
+          description: Free unit to move the guest into.
+        reason:
+          title: Reason
+          type: string
+          required: false
+          description: Short reason for the move.
+
+    - key: add-to-manual
+      name: Add answer to house manual
+      function: add-to-manual-fn
+      actionVerb: UPDATE
+      description: >
+        Appends a confirmed Q&A entry to a property Confluence house manual and
+        marks the gap answered. Read back exact question and answer and ask
+        the user to confirm first.
+      inputs:
+        property:
+          title: Property
+          type: string
+          required: false
+          description: Property name, such as "Pine Ridge Cottages".
+        unit:
+          title: Unit or room
+          type: string
+          required: false
+          description: Unit name if property is unknown, such as "Deodar".
+        question:
+          title: Question
+          type: string
+          required: true
+          description: The question heading to add.
+        answer:
+          title: Answer
+          type: string
+          required: true
+          description: Confirmed answer text to add to the manual.
+
+    - key: request-manual-answer
+      name: Ask manual owner
+      function: ask-manual-owner-fn
+      actionVerb: CREATE
+      description: >
+        Creates a Jira work item asking the house manual page owner to answer
+        an open manual gap. Use when find-answer finds nothing and the host
+        wants the owner asked. Confirm first.
+      inputs:
+        property:
+          title: Property
+          type: string
+          required: false
+          description: Property name, such as "Pine Ridge Cottages".
+        unit:
+          title: Unit or room
+          type: string
+          required: false
+          description: Unit name if property is unknown, such as "Deodar".
+        question:
+          title: Question
+          type: string
+          required: true
+          description: The unanswered question to ask the owner about.
+
+    - key: manual-gaps
+      name: List manual gaps
+      function: manual-gaps-fn
+      actionVerb: GET
+      description: >
+        Lists unanswered house manual questions sorted by how often guests
+        asked them. Use to review missing manual topics before answering or
+        asking owners.
+      inputs:
+        property:
+          title: Property
+          type: string
+          required: false
+          description: Optional property name filter.
+
+  # ---------- MCP server for external AI clients (Preview) ----------
+  rovo:mcp:
+    - key: host-desk-mcp
+      name: Host Desk
+      tools:
+        - find-answer
+        - log-guest-issue
+        - plan-turnovers
+        - today-summary
+        - find-free-units
+        - move-guest
+        - add-to-manual
+        - request-manual-answer
+        - manual-gaps
+
+  # ---------- Today screen & issue panel ----------
+  jira:globalPage:
+    - key: host-desk-today
+      resource: main
+      resolver:
+        function: ui-resolver
+      render: native
+      title: Host Desk
+
+  jira:issuePanel:
+    - key: host-desk-panel
+      resource: panel
+      resolver:
+        function: ui-resolver
+      render: native
+      title: Host Desk
+      icon: resource:icons;host-desk.svg
+
+  # ---------- Jira dashboard gadget ----------
+  jira:dashboardGadget:
+    - key: host-desk-today-gadget
+      title: Host Desk today
+      description: Check-outs, check-ins, at-risk arrivals, escalated issues and unit states for today.
+      thumbnail: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resource: gadget
+      render: native
+      resolver:
+        function: widget-resolver
+
+  # ---------- Confluence macro ----------
+  macro:
+    - key: host-desk-unit-status
+      title: Host Desk unit status
+      description: Live unit board for the property on this house manual page.
+      category: data-and-charts
+      resource: macro
+      render: native
+      resolver:
+        function: widget-resolver
+
+  # ---------- Jira event triggers & schedule ----------
+  trigger:
+    - key: on-issue-updated
+      function: on-issue-updated-fn
+      events:
+        - avi:jira:updated:issue
+    - key: on-issue-created
+      function: on-issue-created-fn
+      events:
+        - avi:jira:created:issue
+      filter:
+        ignoreSelf: true
+
+  scheduledTrigger:
+    - key: morning-routine
+      function: morning-routine-fn
+      interval: hour
+    - key: privacy-report
+      function: privacy-report-fn
+      interval: day
+
+  function:
+    - key: find-answer-fn
+      handler: index.findAnswer
+    - key: log-guest-issue-fn
+      handler: index.logGuestIssue
+    - key: plan-turnovers-fn
+      handler: index.planTurnovers
+    - key: today-summary-fn
+      handler: index.todaySummary
+    - key: ui-resolver
+      handler: index.uiResolver
+    - key: widget-resolver
+      handler: index.widgetResolver
+    - key: on-issue-updated-fn
+      handler: index.onIssueUpdated
+    - key: on-issue-created-fn
+      handler: index.onIssueCreated
+    - key: find-free-units-fn
+      handler: index.findFreeUnits
+    - key: move-guest-fn
+      handler: index.moveGuest
+    - key: add-to-manual-fn
+      handler: index.addToManual
+    - key: ask-manual-owner-fn
+      handler: index.requestManualAnswer
+    - key: manual-gaps-fn
+      handler: index.manualGaps
+    - key: morning-routine-fn
+      handler: index.morningRoutine
+      timeoutSeconds: 300
+    - key: privacy-report-fn
+      handler: index.privacyReport
+
+resources:
+  - key: main
+    path: src/frontend/index.tsx
+  - key: panel
+    path: src/frontend/panel.tsx
+  - key: gadget
+    path: src/frontend/gadget.tsx
+  - key: macro
+    path: src/frontend/macro.tsx
+  - key: icons
+    path: resource/icons
+  - key: agent-resource
+    path: resource/agent
+
+permissions:
+  scopes:
+    # Forge storage
+    - storage:app
+    # Forge Privacy API: daily report of the account ids Host Desk stores
+    - report:personal-data
+    # Jira
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - manage:jira-project
+    # Create project (Quick start). POST /rest/api/3/project requires this, not manage:jira-project.
+    - manage:jira-configuration
+    # Confluence (classic scopes for v1 search and labels)
+    - read:confluence-content.all
+    - write:confluence-content
+    - search:confluence
+    - read:confluence-space.summary
+    - write:confluence-space
+    # Confluence (granular scopes for v2 pages and spaces)
+    - read:page:confluence
+    - write:page:confluence
+    - delete:page:confluence
+    - read:space:confluence
+    # Teamwork Graph (Preview)
+    - read:graph:team:atlassian
+    - read:graph:user:atlassian
+    - read:graph:page:confluence
+
+app:
+  rovo:
+    tag: hostdesk
+    description: Front desk tools for short-stay rentals in Jira and Confluence
+    keywords:
+      - hospitality
+      - rentals
+      - housekeeping
+      - guest-issues
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+  id: ari:cloud:ecosystem::app/3d8766ab-347c-4663-aa0a-51c1d2c91c30

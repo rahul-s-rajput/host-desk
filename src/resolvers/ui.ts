@@ -22,6 +22,7 @@ import {
   listProjects,
   pickIssueType,
   recentUnitIssues,
+  isJiraAdmin,
 } from '../lib/jira';
 import { createHostDeskSpace, listSpaces, spaceIdForKey } from '../lib/confluence';
 import { myTeams, peopleFor, teamMemberNames, teamsForProject, type TeamSummary } from '../lib/teams';
@@ -52,6 +53,65 @@ const wrap =
       return { ok: false, error: String(e).slice(0, 400) };
     }
   };
+
+/**
+ * Same as wrap, but only for Jira admins. Used for everything that changes
+ * app-wide settings or creates/deletes data in bulk (Setup, Quick start,
+ * sample load and reset). Other users can still use the Today screen.
+ */
+const adminWrap =
+  <T>(fn: (payload: any, context: any) => Promise<T>) =>
+  wrap(async (payload: any, context: any) => {
+    if (!(await isJiraAdmin())) {
+      throw new Error('Only a Jira admin can change Host Desk setup or sample data. Ask your Jira admin to do this');
+    }
+    return fn(payload, context);
+  });
+
+const SETTING_FIELDS = [
+  'projectKey',
+  'spaceKey',
+  'cleaningTeamId',
+  'repairsTeamId',
+  'cleaners',
+  'fixers',
+  'timezone',
+  'morningRoutine',
+  'morningHour',
+  'autoPlanCleanings',
+  'escalateAfterHours',
+] as const;
+
+/** Keeps only known settings fields with sane values. */
+function cleanSettingsPatch(patch: any): Partial<Settings> {
+  const out: Record<string, unknown> = {};
+  for (const k of SETTING_FIELDS) if (patch && k in patch) out[k] = patch[k];
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 200) : undefined);
+  const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 50) : undefined);
+  const clean: Partial<Settings> = {};
+  if ('projectKey' in out) clean.projectKey = str(out.projectKey);
+  if ('spaceKey' in out) clean.spaceKey = str(out.spaceKey);
+  if ('cleaningTeamId' in out) clean.cleaningTeamId = str(out.cleaningTeamId);
+  if ('repairsTeamId' in out) clean.repairsTeamId = str(out.repairsTeamId);
+  if ('cleaners' in out) clean.cleaners = ids(out.cleaners) ?? [];
+  if ('fixers' in out) clean.fixers = ids(out.fixers) ?? [];
+  if ('timezone' in out) {
+    const tz = str(out.timezone);
+    try {
+      if (tz) new Intl.DateTimeFormat('en', { timeZone: tz });
+      if (tz) clean.timezone = tz;
+    } catch {
+      /* invalid IANA zone: keep the current one */
+    }
+  }
+  if ('morningRoutine' in out) clean.morningRoutine = Boolean(out.morningRoutine);
+  if ('autoPlanCleanings' in out) clean.autoPlanCleanings = Boolean(out.autoPlanCleanings);
+  const hour = Number(out.morningHour);
+  if ('morningHour' in out && Number.isInteger(hour) && hour >= 0 && hour <= 23) clean.morningHour = hour;
+  const esc = Number(out.escalateAfterHours);
+  if ('escalateAfterHours' in out && Number.isFinite(esc) && esc >= 1 && esc <= 24) clean.escalateAfterHours = esc;
+  return clean;
+}
 
 resolver.define(
   'getDay',
@@ -110,7 +170,8 @@ resolver.define(
 
 resolver.define(
   'saveSetup',
-  wrap(async (patch: Partial<Settings>) => {
+  adminWrap(async (rawPatch: unknown) => {
+    const patch = cleanSettingsPatch(rawPatch);
     const next: Partial<Settings> = { ...patch };
     if (patch.projectKey) next.issueTypeName = await pickIssueType(patch.projectKey);
     if (patch.spaceKey) next.spaceId = await spaceIdForKey(patch.spaceKey);
@@ -130,7 +191,7 @@ resolver.define(
 
 resolver.define(
   'qsProject',
-  wrap(async ({ projectKey }) => {
+  adminWrap(async ({ projectKey }) => {
     const settings = await getSettings();
     const chosen = settings.projectKey || (projectKey ? String(projectKey) : '');
     if (chosen) {
@@ -148,7 +209,7 @@ resolver.define(
 
 resolver.define(
   'qsSpace',
-  wrap(async ({ spaceKey }) => {
+  adminWrap(async ({ spaceKey }) => {
     const settings = await getSettings();
     const chosen = settings.spaceKey || (spaceKey ? String(spaceKey) : '');
     if (chosen) {
@@ -164,7 +225,7 @@ resolver.define(
 
 resolver.define(
   'qsTeams',
-  wrap(async (_payload, context) => {
+  adminWrap(async (_payload, context) => {
     const settings = await getSettings();
     const cloudId = String(context?.cloudId ?? '').trim() || undefined;
     const me = await currentUser().catch(() => undefined);
@@ -207,9 +268,9 @@ resolver.define(
   }),
 );
 
-resolver.define('loadSample', wrap(async () => loadSampleRentals()));
+resolver.define('loadSample', adminWrap(async () => loadSampleRentals()));
 
-resolver.define('resetSample', wrap(async () => clearSampleData()));
+resolver.define('resetSample', adminWrap(async () => clearSampleData()));
 
 resolver.define(
   'planTurnovers',
@@ -416,6 +477,16 @@ resolver.define(
       const r = await api.asUser().requestJira(route`/rest/api/3/myself`);
       if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
       return 'ok';
+    });
+    await run('Jira as app (triggers and schedules)', async () => {
+      if (!settings.projectKey) return 'No project set yet.';
+      const jql = `project = "${settings.projectKey}"`;
+      const r = await api
+        .asApp()
+        .requestJira(route`/rest/api/3/search/jql?jql=${jql}&maxResults=1&fields=summary`, { headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error(`Jira ${r.status}: ${(await r.text()).slice(0, 150)}`);
+      const d: any = await r.json();
+      return `Host Desk can read ${settings.projectKey} as the app (${(d?.issues ?? []).length ? 'work items visible' : 'no work items visible yet'}).`;
     });
     await run('Confluence as user (v2 spaces)', async () => {
       const r = await api.asUser().requestConfluence(route`/wiki/api/v2/spaces?limit=1`);

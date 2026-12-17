@@ -1,5 +1,13 @@
 # Host Desk: Atlassian Marketplace listing draft
 
+**Install link (sharing with anyone, production):** [Install Host Desk](https://developer.atlassian.com/console/install/3d8766ab-347c-4663-aa0a-51c1d2c91c30?signature=AYABeMVvVWQl1rLjK8%2Bib5zrUwEAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBXvhySDfH8jC%2FpTF4tsVNMgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDBqHadU20gFnUD4MuQIBEIA7teDBVLw6AeLERg5J8XQHp4iGvdqH5iBTCjB63zm%2BR2P%2B3jNWemDRk0VeP%2FxvyrP0ra2YVAck%2BS3dfu4AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgG4PEm743FYT%2FvJb768n6UGAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMxug%2B9lViOu%2Fiej%2F0AgEQgDv2%2Fj1K4A8Wr5SO0o7GVKsAdBB1gSYBNiDjvqgy7jw%2FqTEJUJSVMnpMUpmtbUva3onWt2FIwD6dIU7fMAAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAfieI8Hji1ebWKJzIkWjUzkAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAxl3CU76jh63NcVxHsCARCAO0HkJ3Bu0m1X2teBXVRn7n%2Fladu8UHOlkrBSlNgIYHy3tfjyJGsmilpu5Kc1KtBcQnAbDwOFIMyIMo3IAgAAAAAMAAAQAAAAAAAAAAAAAAAAANUJJ%2FoQWmMw1Y%2BjEcqBqpX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJcTdeX7LamEqnNKNC1cKDUPjHu4aTyMW3kqLCcHIPtSp1FPP%2BjRkje0mO1U0snyJXZS%2F8yrgpZ2%2F69Ses%2Bxbe1dFc%3D&product=jira&product=confluence)
+
+**Privacy policy:** https://github.com/rahul-s-rajput/host-desk/blob/main/docs/PRIVACY.md
+
+> Note: the developer console says an app submitted for a Marketplace listing can no longer be shared by installation link. Submitting would disable the judges' link above.
+>
+> Note: Forge's app compatibility docs say apps compatible with both Jira and Confluence (one required, one optional, like Host Desk) can only be listed on Marketplace as paid apps; free listings are not supported.
+
 ## 1. Listing copy
 
 - **App name:** Host Desk
@@ -27,7 +35,7 @@ Running 5 to 25 homestay rooms, serviced studios, or holiday cottages usually me
 - **Runs on Atlassian / Data residency:** All app data stays inside Atlassian Cloud (Forge KVS storage scoped to the app installation, Jira issues, and Confluence pages on the customer's site).
 - **External egress:** None. `manifest.yml` declares zero `external` permissions and zero remote backends.
 - **Forge LLMs / third-party AI APIs:** None. All AI interactions use Atlassian Rovo (`rovo:agent`, `rovo:skill`, `rovo:mcp`) inside the customer's tenant.
-- **Personal data handling:** Stores Atlassian `accountId` references for team routing and round-robin assignment; no personal guest emails, phone numbers, government IDs, or payment details are required.
+- **Personal data handling:** Stores Atlassian `accountId` references only (Setup fallback people, cached team members, cleaning assignees, who marked a unit ready). Declared as storing personal data; a daily job reports them through the Forge Privacy API and erases closed accounts. No guest emails, phone numbers, government IDs or payment details are required.
 - **User vs. app context:** Interactive actions and UI resolvers run `asUser()` so existing Jira and Confluence permissions apply; background Jira event triggers and hourly scheduled triggers use `asApp()` and fall back cleanly if a site restricts space permissions.
 
 ## 3. Scope justifications (`manifest.yml`)
@@ -35,10 +43,12 @@ Running 5 to 25 homestay rooms, serviced studios, or holiday cottages usually me
 | Scope | Why Host Desk needs it |
 | --- | --- |
 | `storage:app` | Store properties, units, bookings, turnover links, unit readiness marks, activity logs, manual gaps, cached team member IDs, and app settings in Forge KVS. |
+| `report:personal-data` | Daily Forge Privacy API report of the Atlassian account IDs Host Desk stores, so closed accounts are erased. |
 | `read:jira-work` | Search open guest issues, repeat faults, issue priorities, statuses, and project metadata for the Today screen, issue panel, and Rovo actions. |
 | `write:jira-work` | Create, assign, link (`Duplicate`), transition (`Done`), comment on, escalate (priority and `escalated` label), and delete Host Desk Jira work items (guest issues, cleanings, prep tasks, manual gaps). |
 | `read:jira-user` | Look up assignee display names and current user `accountId` for UI display, team fallback pickers, and project setup. |
 | `manage:jira-project` | Optional one-click Quick start creation of the `Host Desk` (`HD`) Jira business project when no project exists. |
+| `manage:jira-configuration` | Create the `Host Desk` Jira project in Quick start (`POST /rest/api/3/project` requires this scope). |
 | `read:confluence-content.all` | Read house manual content retrieved via CQL searches for Rovo `find-answer` and issue panel snippets. |
 | `write:confluence-content` | Add `house-manual`, `hd-<propertyId>`, `daily-brief`, and `host-desk` labels to Confluence pages created or updated by Host Desk. |
 | `search:confluence` | Run CQL searches (`/wiki/rest/api/search`) to find `house-manual` pages and Host Desk pages during cleanup. |

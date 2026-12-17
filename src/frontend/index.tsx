@@ -1324,7 +1324,7 @@ function App() {
     <Box padding="space.200">
       <Stack space="space.200">
         <Heading size="xlarge">Host Desk</Heading>
-        <Tabs id="host-desk-tabs">
+        <Tabs id="host-desk-tabs" shouldUnmountTabPanelOnChange>
           <TabList>
             <Tab>Today</Tab>
             <Tab>Activity</Tab>

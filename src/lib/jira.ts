@@ -393,6 +393,16 @@ export async function clearSampleIssues(
 
 let cachedSite: string | undefined;
 /** Base URL of the site, for links in answers. */
+/** True when the current user has the Jira global "Administer Jira" permission. Docs: GET /rest/api/3/mypermissions. */
+export async function isJiraAdmin(): Promise<boolean> {
+  try {
+    const data = await jira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`);
+    return Boolean(data?.permissions?.ADMINISTER?.havePermission);
+  } catch {
+    return false;
+  }
+}
+
 export async function siteUrl(asAppMode = false): Promise<string> {
   if (cachedSite) return cachedSite;
   try {

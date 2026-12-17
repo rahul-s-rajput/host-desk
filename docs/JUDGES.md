@@ -2,7 +2,7 @@
 
 Thank you for trying Host Desk. All AI reasoning runs through Atlassian Rovo at zero extra LLM cost, and all property, booking, issue, and house manual data stays inside your Atlassian site.
 
-**Install link:** `<INSTALL_LINK_HERE>`
+**Install link:** [Install Host Desk](https://developer.atlassian.com/console/install/3d8766ab-347c-4663-aa0a-51c1d2c91c30?signature=AYABeMVvVWQl1rLjK8%2Bib5zrUwEAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBXvhySDfH8jC%2FpTF4tsVNMgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDBqHadU20gFnUD4MuQIBEIA7teDBVLw6AeLERg5J8XQHp4iGvdqH5iBTCjB63zm%2BR2P%2B3jNWemDRk0VeP%2FxvyrP0ra2YVAck%2BS3dfu4AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgG4PEm743FYT%2FvJb768n6UGAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMxug%2B9lViOu%2Fiej%2F0AgEQgDv2%2Fj1K4A8Wr5SO0o7GVKsAdBB1gSYBNiDjvqgy7jw%2FqTEJUJSVMnpMUpmtbUva3onWt2FIwD6dIU7fMAAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAfieI8Hji1ebWKJzIkWjUzkAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAxl3CU76jh63NcVxHsCARCAO0HkJ3Bu0m1X2teBXVRn7n%2Fladu8UHOlkrBSlNgIYHy3tfjyJGsmilpu5Kc1KtBcQnAbDwOFIMyIMo3IAgAAAAAMAAAQAAAAAAAAAAAAAAAAANUJJ%2FoQWmMw1Y%2BjEcqBqpX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJcTdeX7LamEqnNKNC1cKDUPjHu4aTyMW3kqLCcHIPtSp1FPP%2BjRkje0mO1U0snyJXZS%2F8yrgpZ2%2F69Ses%2Bxbe1dFc%3D&product=jira&product=confluence) (installs the production version in Jira and Confluence; you need to be a site admin)
 
 ## Before you start
 
@@ -14,10 +14,10 @@ Thank you for trying Host Desk. All AI reasoning runs through Atlassian Rovo at 
 
 ## Setup (5 steps, about 3 minutes)
 
-1. Open the install link above and install Host Desk in **Jira** on your demo site. (About 1 minute.)
-2. Also install it on **Confluence** on the same site when the install screen offers it. House manuals, the daily brief and the live unit status macro live in Confluence.
+1. Open the install link above and press **Get app**. Pick your site. (About 1 minute.)
+2. In the same dialog, **tick Confluence** under "Select any additional Atlassian apps", then press **Install**. Forge lets an app have only one required product, so Confluence is unticked by default. House manuals, the daily brief and the live unit status macro need it. If you missed it, open the link again and add Confluence.
 3. In Jira, open **Apps** in the left sidebar, then **Host Desk**, then the **Setup** tab.
-4. Press **Quick start** and wait about 40 seconds until all 5 steps show **OK**. Host Desk creates a Jira project (`HD`, or `HD2` if that key is taken), creates a Confluence space (`HOSTDESK`), connects your Cleaning and Repairs teams (Teamwork Graph teams if you have them, otherwise your own account as the fallback, which is expected on a new site), loads 4 fictional properties (19 units) and 2.5 weeks of bookings around today, and checks every connection.
+4. Press **Quick start** and wait about 40 seconds until all 5 steps show **OK**. Host Desk creates a Jira project (`HD`, or `HD2` if that key is taken), creates a Confluence space (`HOSTDESK`, or `HOSTDESK2` if taken), connects your Cleaning and Repairs teams (Teamwork Graph teams if you have them, otherwise your own account as the fallback, which is expected on a new site), loads 4 fictional properties (19 units) and 2.5 weeks of bookings around today, and checks every connection.
    - If a step shows **Failed**, read its message, fix what it says (for example pick an existing Jira project in section 1 of Setup), then press **Quick start** again. It is safe to press twice.
 5. Open Rovo Chat: press **Ask Host Desk** on the Today tab, or **Ask Rovo** in the top bar and pick **Host Desk** from the agent selector (**Browse agents** if it is not listed yet).
 

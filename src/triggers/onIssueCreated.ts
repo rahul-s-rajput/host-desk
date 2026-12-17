@@ -50,7 +50,10 @@ export async function onIssueCreated(event: any): Promise<void> {
       .requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary,description,labels,assignee,project`, {
         headers: { Accept: 'application/json' },
       });
-    if (!res.ok) return;
+    if (!res.ok) {
+      console.warn(`onIssueCreated: app cannot read ${issueKey} (Jira ${res.status}); skipping triage.`);
+      return;
+    }
 
     const issue: any = await res.json();
     const projectKey = String(issue?.fields?.project?.key ?? '');

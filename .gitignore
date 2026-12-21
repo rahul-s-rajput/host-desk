@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+*.log
+
+# local agent and tool config
+.claude/
+.cursor/
+.gemini/
+.mcp.json

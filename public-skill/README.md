@@ -2,6 +2,8 @@
 
 Open skill package for connecting Claude Code, Claude Desktop, Cursor, and other MCP-compatible clients to Host Desk in Atlassian Jira and Confluence.
 
+This folder (`public-skill/`) is MIT licensed. See [LICENSE](LICENSE). The rest of the repository is not covered by this license.
+
 ## Setup
 
 1. Replace `<appId>` with your Host Desk Forge app UUID (`app.id` in `manifest.yml`, without the `ari:cloud:ecosystem::app/` prefix if using the direct endpoint format, or use your site's Forge MCP URL):
